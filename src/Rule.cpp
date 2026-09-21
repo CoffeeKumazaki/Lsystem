@@ -1,5 +1,7 @@
 #include <iostream>
 #include <random>
+#include <stdexcept>
+#include <cmath>
 #include <Rule.hpp>
 
 using namespace std;
@@ -25,7 +27,7 @@ Rule::Rule(string srule) {
   srule = removeSpace(srule);
   auto pos = srule.find("=>");
   if (pos == -1){
-    throw "Rule should include =>";
+    throw std::invalid_argument("Rule should include =>");
   }
   pre = srule.substr(0, pos);
   srule.erase(0, pos+2);
@@ -36,6 +38,10 @@ Rule::Rule(string srule) {
     srule.erase(0, pos + 1);
   }
   parse_rule(srule);
+
+  if (!(prob_tot > 0.0) || !std::isfinite(prob_tot)) {
+    throw std::invalid_argument("total probability must be positive and finite: " + pre);
+  }
 }
 
 void Rule::parse_rule(string srule) {
@@ -44,7 +50,19 @@ void Rule::parse_rule(string srule) {
   auto pos2 = srule.find(")");
   if (pos1 != -1 && pos2 != -1) {
     string r = srule.substr(0, pos1);
-    float p = stof(srule.substr(pos1+2, pos2-pos1-2));
+    string ps = srule.substr(pos1+1, pos2-pos1-1);
+    float p = 0.0f;
+    size_t consumed = 0;
+    try {
+      p = stof(ps, &consumed);
+    } catch (const std::invalid_argument&) {
+      throw std::invalid_argument("invalid probability: " + srule);
+    } catch (const std::out_of_range&) {
+      throw std::invalid_argument("probability out of range: " + srule);
+    }
+    if (consumed != ps.size() || !std::isfinite(p) || p < 0.0f) {
+      throw std::invalid_argument("invalid probability: " + srule);
+    }
     // cout << r << " " << p << endl;
     rules.push_back(StocasticRule(r, p));
     prob_tot += p;
@@ -56,18 +74,25 @@ void Rule::parse_rule(string srule) {
     prob_tot += p;
   }
   else {
-    throw "( or ) is missing.";
+    throw std::invalid_argument("( or ) is missing: " + srule);
   }
+}
+
+default_random_engine& Rule::engine() {
+  static default_random_engine eng(random_device{}());
+  return eng;
+}
+
+void Rule::set_seed(unsigned int seed) {
+  engine().seed(seed);
 }
 
 string Rule::convert() {
 
-  random_device rd;
-  default_random_engine eng(rd());
-  uniform_real_distribution<float> distr(0.0, prob_tot);
+  uniform_real_distribution<double> distr(0.0, prob_tot);
 
-  float p = distr(eng);
-  float ptot = 0.0;
+  double p = distr(engine());
+  double ptot = 0.0;
   for (auto r : rules) {
     if (r.second + ptot >= p) {
       return r.first;
@@ -75,7 +100,7 @@ string Rule::convert() {
     ptot += r.second;
   }
 
-  throw "error to convert";
+  throw std::runtime_error("failed to convert rule: " + pre);
 }
 
 void Rule::print() {

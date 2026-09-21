@@ -72,7 +72,7 @@ LSystemOption readSystemOption(std::string filepath) {
   {
     if (root.has_child("iteration")) {
       ryml::NodeRef node = tree["iteration"];
-      node >> option.iteration;    
+      node >> option.iteration;
     }
   }
 
