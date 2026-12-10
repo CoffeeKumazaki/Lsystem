@@ -78,20 +78,20 @@ void Rule::parse_rule(string srule) {
   }
 }
 
-default_random_engine& Rule::engine() {
-  static default_random_engine eng(random_device{}());
+mt19937_64& Rule::engine() {
+  static mt19937_64 eng(random_device{}());
   return eng;
 }
 
-void Rule::set_seed(unsigned int seed) {
+void Rule::set_seed(std::uint64_t seed) {
   engine().seed(seed);
 }
 
 string Rule::convert() {
 
-  uniform_real_distribution<double> distr(0.0, prob_tot);
-
-  double p = distr(engine());
+  // [0, prob_tot) の一様乱数. std::uniform_real_distribution は実装依存なので使わない.
+  const double u = static_cast<double>(engine()() >> 11) * (1.0 / 9007199254740992.0);
+  double p = prob_tot * u;
   double ptot = 0.0;
   for (auto r : rules) {
     if (r.second + ptot >= p) {
