@@ -8,7 +8,7 @@ using namespace std;
 int main(int argc, char const *argv[]) {
 
     LSystemOption option = getDefaultSystemOption();
-    if (argc>0) {
+    if (argc > 1) {
         option = readSystemOption(argv[1]);
     } 
 
@@ -24,7 +24,7 @@ int main(int argc, char const *argv[]) {
     LTurtle t;
     t.init(option.step, deg2rad(option.angle));
    // t.moveto({100, 700});
-    t.interpret(res);
+    t.interpret(res, option.constants);
     t.draw();
 
     return 0;
